@@ -1,0 +1,298 @@
+import torch
+import torchvision.models as models
+import torchvision.transforms as transforms
+import numpy as np
+import cv2
+import matplotlib.pyplot as plt 
+
+resnet18 = models.resnet18(pretrained=True)
+resnet18.eval()
+feature_extractor = torch.nn.Sequential(
+    *list(resnet18.children())[:-1]
+)
+
+import numpy as np
+import cv2
+
+transform = transforms.Compose([transforms.ToTensor(),transforms.Resize((224, 224)),
+    transforms.Normalize(mean=[0.485, 0.456, 0.406],std=[0.229, 0.224, 0.225])
+])
+
+#feature extraction using ResNet
+def extract_features(X):
+    features = []
+
+    with torch.no_grad():
+        for img in X:
+            img_rgb = np.stack([img]*3, axis=-1)
+            img = transform(img_rgb).unsqueeze(0)
+            feat = feature_extractor(img)
+            feat = feat.view(-1).numpy()
+            features.append(feat)
+
+    return np.array(features)
+
+
+# Load MNIST npz
+data = np.load("/content/mnist.npz")
+x_train = data['x_train']
+y_train = data['y_train']
+x_test = data['x_test']
+y_test = data['y_test']
+# validation set from training data (10%)
+val_ratio = 0.2
+val_size = int(x_train.shape[0] * val_ratio)
+
+x_val = x_train[:500]
+y_val = y_train[:500]
+
+x_train = x_train[500:10000]
+y_train = y_train[500:10000]
+
+# Flatten and normalize all sets
+X_train = x_train.reshape(x_train.shape[0], -1) / 255.0
+X_val   = x_val.reshape(x_val.shape[0], -1) / 255.0
+X_test  = x_test.reshape(x_test.shape[0], -1) / 255.0
+
+# One-hot encoding for labels
+def one_hot(y, num_classes=10):
+    m = y.shape[0]
+    one_hot_y = np.zeros((m, num_classes))
+    one_hot_y[np.arange(m), y] = 1
+    return one_hot_y
+
+Y_train = one_hot(y_train)
+Y_val   = one_hot(y_val)
+Y_test  = one_hot(y_test)
+
+# Visualize a sample image from the training set
+sample_index = np.random.randint(0, x_train.shape[0])
+plt.imshow(x_train[sample_index], cmap='gray')
+plt.title(f"Label: {y_train[sample_index]}")
+
+plt.savefig("sample_image.png")
+print("Image saved as sample_image.png")
+
+# Print dataset shapes
+print("Train set:", X_train.shape, Y_train.shape)
+print("Validation set:", X_val.shape, Y_val.shape)
+print("Test set:", X_test.shape, Y_test.shape)
+
+# Activation functions and their derivatives
+def sigmoid(Z):
+    return 1 / (1 + np.exp(-Z))
+
+def sigmoid_derivative(A):
+    # FIX: sigmoid derivative must take ACTIVATION (A), not Z
+    return A * (1 - A)
+
+def relu(Z):
+    return np.maximum(0, Z)
+
+def relu_derivative(Z):
+    # ReLU derivative is computed using Z
+    return (Z > 0).astype(float)
+
+def softmax(Z):
+    expZ = np.exp(Z - np.max(Z, axis=1, keepdims=True))
+    return expZ / np.sum(expZ, axis=1, keepdims=True)
+
+def initialize_parameters(layer_sizes):
+    parameters = {}
+    L = len(layer_sizes)
+    for l in range(1, L):
+        fan_in = layer_sizes[l-1]
+        parameters['W' + str(l)] = (
+            np.random.randn(fan_in, layer_sizes[l]) * np.sqrt(2. / fan_in)
+        )
+        parameters['b' + str(l)] = np.zeros((1, layer_sizes[l]))
+    return parameters
+
+# Forward propagation for a single layer
+def forward_single_layer(A_prev, W, b, activation):
+    Z = np.dot(A_prev, W) + b
+    if activation == "relu":
+        A = relu(Z)
+    elif activation == "sigmoid":
+        A = sigmoid(Z)
+    elif activation == "softmax":
+        A = softmax(Z)
+    return A, Z
+
+# Forward propagation for the entire network
+def forward_propagation(X, parameters, hidden_activations):
+    caches = []
+    A = X
+    L = len(hidden_activations)
+
+    # Hidden layers
+    for l in range(1, L + 1):
+        A_prev = A
+        W = parameters['W' + str(l)]
+        b = parameters['b' + str(l)]
+        A, Z = forward_single_layer(A_prev, W, b, hidden_activations[l - 1])
+        caches.append((A_prev, W, b, Z, A))
+
+    # Output layer
+    A_prev = A
+    W = parameters['W' + str(L + 1)]
+    b = parameters['b' + str(L + 1)]
+    A, Z = forward_single_layer(A_prev, W, b, "softmax")
+    caches.append((A_prev, W, b, Z, A))
+
+    return A, caches
+
+""" def extract_features(X, parameters, hidden_activations):
+    A = X
+    L = len(hidden_activations)
+
+    # forward through hidden layers only
+    for l in range(1, L + 1):
+        W = parameters['W' + str(l)]
+        b = parameters['b' + str(l)]
+        A, _ = forward_single_layer(A, W, b, hidden_activations[l - 1])
+    return A
+ """
+# Compute cross-entropy loss
+def compute_loss(Y, A):
+    m = Y.shape[0]
+    loss = -np.sum(Y * np.log(A + 1e-8)) / m
+    return loss
+
+# Backpropagation
+def backPropagation(pred_output, caches, target_output, hidden_activation):
+    gradients = {}
+    m = target_output.shape[0]
+    length = len(hidden_activation) + 1
+
+    # Output layer gradients (Softmax + Cross-Entropy)
+    dZ = pred_output - target_output
+    A_prev, W, b, Z, A = caches[-1]
+
+    gradients["dw" + str(length)] = np.dot(A_prev.T, dZ) / m
+    gradients["db" + str(length)] = np.sum(dZ, axis=0, keepdims=True) / m
+
+    prev_layer = np.dot(dZ, W.T)
+
+    # Hidden layers backprop
+    for l in reversed(range(length - 1)):
+        A_prev, W, b, Z, A = caches[l]
+
+        if hidden_activation[l] == "relu":
+            dZ = prev_layer * relu_derivative(Z)
+        else:
+            dZ = prev_layer * sigmoid_derivative(A)
+
+        gradients["dw" + str(l + 1)] = np.dot(A_prev.T, dZ) / m
+        gradients["db" + str(l + 1)] = np.sum(dZ, axis=0, keepdims=True) / m
+
+        prev_layer = np.dot(dZ, W.T)
+
+    return gradients
+
+# Update parameters
+def update_parameters(gradients, parameters, learning_rate):
+    length = len(parameters) // 2
+    for l in range(1, length + 1):
+        parameters["W" + str(l)] -= learning_rate * gradients["dw" + str(l)]
+        parameters["b" + str(l)] -= learning_rate * gradients["db" + str(l)]
+    return parameters
+
+# Training function
+def train_neurals(x_train, y_train, x_val, y_val, parameters, hidden_activations):
+    num_epochs = 50
+    learning_rate = 0.001
+    batch_size = 64
+
+    train_losses = []
+    val_losses = []
+
+    for epoch in range(num_epochs):
+        num_batches = x_train.shape[0] // batch_size
+
+        for batch in range(num_batches):
+            start = batch * batch_size
+            end = start + batch_size
+
+            X_batch = x_train[start:end]
+            Y_batch = y_train[start:end]
+
+            pred_output, caches = forward_propagation(X_batch, parameters, hidden_activations)
+            pred_loss = compute_loss(Y_batch, pred_output)
+
+            gradients = backPropagation(pred_output, caches, Y_batch, hidden_activations)
+            parameters = update_parameters(gradients, parameters, learning_rate)
+
+            train_losses.append(pred_loss)
+
+        val_pred_output, _ = forward_propagation(x_val, parameters, hidden_activations)
+        val_loss = compute_loss(y_val, val_pred_output)
+        val_losses.append(val_loss)
+
+        print(f"Epoch {epoch+1}/{num_epochs}, Train Loss: {pred_loss:.4f}, Val Loss: {val_loss:.4f}")
+
+    return parameters, train_losses, val_losses
+
+# Predict function
+def predict(X, parameters, hidden_activations):
+  pred_output, _ = forward_propagation(X, parameters, hidden_activations)
+  return np.argmax(pred_output, axis=1)
+
+# Main function
+def main():
+    num_hidden_layers = int(input("Enter number of hidden layers: "))
+
+    hidden_layer_sizes = []
+    hidden_activations = []
+
+    for i in range(num_hidden_layers):
+        neurons = int(input(f"Enter number of neurons in hidden layer {i+1}: "))
+        hidden_layer_sizes.append(neurons)
+
+        act = int(input(f"Enter activation for hidden layer {i+1} (1=sigmoid, 2=relu): "))
+        hidden_activations.append("sigmoid" if act == 1 else "relu")
+
+    layer_sizes = [X_train_feat.shape[1]] + hidden_layer_sizes + [10]
+    parameters = initialize_parameters(layer_sizes)
+
+    print("Extracting train features...")
+    X_train_feat = extract_features(x_train)
+    print("Extracting val features...")
+    X_val_feat = extract_features(x_val)
+    print("Extracting test features...")
+    X_test_feat = extract_features(x_test)
+
+    trained_parameters, train_losses, val_losses = train_neurals(
+        X_train_feat, Y_train, X_val_feat, Y_val, parameters, hidden_activations
+    )
+
+
+    # choose random test image
+    test_index = np.random.randint(0, X_test_feat.shape[0])
+
+# get the image
+    #test_image = X_test_feat[test_index].reshape(1, -1)
+
+# predict
+    prediction = predict(X_test_feat, trained_parameters, hidden_activations)[0]
+    #true_label = y_test[test_index]
+    print(prediction)
+    print(y_test)
+
+
+
+# visualize the image
+    """ plt.imshow(x_test[test_index], cmap='gray')
+    plt.title(f"True: {true_label} | Predicted: {prediction}")
+    plt.axis("off")
+    plt.show()
+ """
+
+    # Evaluate accuracy on the entire test set
+    test_predictions = predict(X_test_feat, trained_parameters, hidden_activations)
+    test_accuracy = np.mean(test_predictions == y_test) * 100
+    print(f"Test Set Accuracy: {test_accuracy:.2f}%")
+
+
+if __name__ == "__main__":
+    main()
