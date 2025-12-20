@@ -252,47 +252,29 @@ def main():
         act = int(input(f"Enter activation for hidden layer {i+1} (1=sigmoid, 2=relu): "))
         hidden_activations.append("sigmoid" if act == 1 else "relu")
 
-    layer_sizes = [X_train_feat.shape[1]] + hidden_layer_sizes + [10]
-    parameters = initialize_parameters(layer_sizes)
-
     print("Extracting train features...")
     X_train_feat = extract_features(x_train)
+
     print("Extracting val features...")
     X_val_feat = extract_features(x_val)
+
     print("Extracting test features...")
     X_test_feat = extract_features(x_test)
+
+    layer_sizes = [X_train_feat.shape[1]] + hidden_layer_sizes + [10]
+    parameters = initialize_parameters(layer_sizes)
 
     trained_parameters, train_losses, val_losses = train_neurals(
         X_train_feat, Y_train, X_val_feat, Y_val, parameters, hidden_activations
     )
 
-
-    # choose random test image
-    test_index = np.random.randint(0, X_test_feat.shape[0])
-
-# get the image
-    #test_image = X_test_feat[test_index].reshape(1, -1)
-
-# predict
     prediction = predict(X_test_feat, trained_parameters, hidden_activations)[0]
-    #true_label = y_test[test_index]
-    print(prediction)
-    print(y_test)
+    print("Prediction:", prediction)
+    print("True labels:", y_test)
 
-
-
-# visualize the image
-    """ plt.imshow(x_test[test_index], cmap='gray')
-    plt.title(f"True: {true_label} | Predicted: {prediction}")
-    plt.axis("off")
-    plt.show()
- """
-
-    # Evaluate accuracy on the entire test set
     test_predictions = predict(X_test_feat, trained_parameters, hidden_activations)
     test_accuracy = np.mean(test_predictions == y_test) * 100
     print(f"Test Set Accuracy: {test_accuracy:.2f}%")
-
 
 if __name__ == "__main__":
     main()
