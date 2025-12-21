@@ -193,22 +193,71 @@ def backPropagation(pred_output, caches, target_output, hidden_activation):
 
     return gradients
 
-# Update parameters
-def update_parameters(gradients, parameters, learning_rate):
-    length = len(parameters) // 2
-    for l in range(1, length + 1):
-        parameters["W" + str(l)] -= learning_rate * gradients["dw" + str(l)]
-        parameters["b" + str(l)] -= learning_rate * gradients["db" + str(l)]
+# # Update parameters
+# def update_parameters(gradients, parameters, learning_rate):
+#     length = len(parameters) // 2
+#     for l in range(1, length + 1):
+#         parameters["W" + str(l)] -= learning_rate * gradients["dw" + str(l)]
+#         parameters["b" + str(l)] -= learning_rate * gradients["db" + str(l)]
+#     return parameters
+
+
+
+
+#  Optimizers 
+def init_optimizer_state(parameters, optimizer):
+    state = {}
+    if optimizer in ["Adagrad", "RMSProp", "Adam"]:
+        for k in parameters:
+            state[k] = np.zeros_like(parameters[k])
+    if optimizer == "Adam":
+        state["v"] = {k: np.zeros_like(parameters[k]) for k in parameters}
+        state["t"] = 0
+    return state
+
+def update_parameters(grads, parameters, lr, optimizer, state):
+    L = len(parameters)//2
+    for l in range(1, L+1):
+        W, b = "W"+str(l), "b"+str(l)
+        dW, db = grads["dw"+str(l)], grads["db"+str(l)]
+
+        if optimizer == "SGD":
+            parameters[W] -= lr * dW
+            parameters[b] -= lr * db
+
+        elif optimizer == "Adagrad":
+            state[W] += dW**2
+            state[b] += db**2
+            parameters[W] -= lr * dW / (np.sqrt(state[W]) + 1e-8)
+            parameters[b] -= lr * db / (np.sqrt(state[b]) + 1e-8)
+
+        elif optimizer == "RMSProp":
+            beta = 0.9
+            state[W] = beta*state[W] + (1-beta)*dW**2
+            state[b] = beta*state[b] + (1-beta)*db**2
+            parameters[W] -= lr * dW / (np.sqrt(state[W]) + 1e-8)
+            parameters[b] -= lr * db / (np.sqrt(state[b]) + 1e-8)
+
+        elif optimizer == "Adam":
+            beta1, beta2 = 0.9, 0.999
+            state["t"] += 1
+            state["v"][W] = beta1*state["v"][W] + (1-beta1)*dW
+            state[W] = beta2*state[W] + (1-beta2)*(dW**2)
+            v_corr = state["v"][W] / (1 - beta1**state["t"])
+            s_corr = state[W] / (1 - beta2**state["t"])
+            parameters[W] -= lr * v_corr / (np.sqrt(s_corr) + 1e-8)
+
     return parameters
 
 # Training function
-def train_neurals(x_train, y_train, x_val, y_val, parameters, hidden_activations, lr, batch_size, epochs):
+def train_neurals(x_train, y_train, x_val, y_val, parameters, hidden_activations, lr, batch_size,  epochs,optimizer):
     # Use passed parameters instead of hardcoded values
     learning_rate = lr
     num_epochs = epochs
 
     train_losses = []
     val_losses = []
+    state = init_optimizer_state(parameters, optimizer)
 
     for epoch in range(num_epochs):
         num_batches = x_train.shape[0] // batch_size
@@ -224,7 +273,7 @@ def train_neurals(x_train, y_train, x_val, y_val, parameters, hidden_activations
             pred_loss = compute_loss(Y_batch, pred_output)
 
             gradients = backPropagation(pred_output, caches, Y_batch, hidden_activations)
-            parameters = update_parameters(gradients, parameters, learning_rate)
+            parameters = update_parameters(gradients, parameters, lr, optimizer, state)
 
             train_losses.append(pred_loss)
 
@@ -273,12 +322,12 @@ def grid_search():
                             acc = train_neurals(
                                 X_train_feat, Y_train,
                                 X_val_feat, Y_val,
-                                params, acts, lr, bs, ep
+                                params, acts, lr, bs, ep,opt
                             )
 
                             if acc > best_acc:
                                 best_acc = acc
-                                best_cfg = (l, n, act, lr, bs, ep)
+                                best_cfg = (l, n, act, lr, bs, ep, opt)
 
     return best_acc, best_cfg
 
@@ -312,12 +361,12 @@ def random_search(iters=20):
         acc = train_neurals(
             X_train_feat, Y_train,
             X_val_feat, Y_val,
-            params, acts, lr, bs, ep
+            params, acts, lr, bs, ep,opt
         )
 
         if acc > best_acc:
             best_acc = acc
-            best_cfg = (l, n, act, lr, bs, ep)
+            best_cfg = (l, n, act, lr, bs,ep,opt)
 
     return best_acc, best_cfg
 
