@@ -4,6 +4,7 @@ import torchvision.transforms as transforms
 import numpy as np
 import cv2
 import matplotlib.pyplot as plt 
+from sklearn.metrics import confusion_matrix, classification_report
 
 resnet18 = models.resnet18(pretrained=True)
 resnet18.eval()
@@ -381,6 +382,38 @@ print("Extracting test features...")
 X_test_feat = extract_features(x_test)
 
 # Main function (modified to not extract features again)
+# def main():
+#     num_hidden_layers = int(input("Enter number of hidden layers: "))
+
+#     hidden_layer_sizes = []
+#     hidden_activations = []
+
+#     for i in range(num_hidden_layers):
+#         neurons = int(input(f"Enter number of neurons in hidden layer {i+1}: "))
+#         hidden_layer_sizes.append(neurons)
+
+#         act = int(input(f"Enter activation for hidden layer {i+1} (1=sigmoid, 2=relu, 3=tanh): "))
+#         hidden_activations.append("sigmoid" if act == 1 else ("relu" if act == 2 else "tanh"))
+
+
+#     layer_sizes = [X_train_feat.shape[1]] + hidden_layer_sizes + [10]
+#     parameters = initialize_parameters(layer_sizes)
+
+#     # Default values for lr, batch_size, epochs for main's training call.
+#     val_accuracy = train_neurals(
+#         X_train_feat, Y_train, X_val_feat, Y_val, parameters, hidden_activations, lr=0.01, batch_size=32, epochs=10, optimizer="SGD"
+#     )
+
+#     prediction = predict(X_test_feat, trained_parameters, hidden_activations)[0]
+#     print("Prediction:", prediction)
+#     print("True labels:", y_test)
+
+#     test_predictions = predict(X_test_feat, trained_parameters, hidden_activations)
+#     test_accuracy = np.mean(test_predictions == y_test) * 100
+#     print(f"Test Set Accuracy: {test_accuracy:.2f}%")
+#     print(classification_report(y_test,prediction))
+#     print("Confusion Matrix:")
+#     print(confusion_matrix(y_test,prediction))
 def main():
     num_hidden_layers = int(input("Enter number of hidden layers: "))
 
@@ -391,35 +424,74 @@ def main():
         neurons = int(input(f"Enter number of neurons in hidden layer {i+1}: "))
         hidden_layer_sizes.append(neurons)
 
-        act = int(input(f"Enter activation for hidden layer {i+1} (1=sigmoid, 2=relu, 3=tanh): "))
-        hidden_activations.append("sigmoid" if act == 1 else ("relu" if act == 2 else "tanh"))
-
+        act = int(input(f"Enter activation (1=sigmoid, 2=relu, 3=tanh): "))
+        hidden_activations.append(
+            "sigmoid" if act == 1 else ("relu" if act == 2 else "tanh")
+        )
 
     layer_sizes = [X_train_feat.shape[1]] + hidden_layer_sizes + [10]
     parameters = initialize_parameters(layer_sizes)
 
-    # Default values for lr, batch_size, epochs for main's training call.
-    trained_parameters, train_losses, val_losses = train_neurals(
-        X_train_feat, Y_train, X_val_feat, Y_val, parameters, hidden_activations, lr=0.01, batch_size=32, epochs=10
+    val_accuracy = train_neurals(
+        X_train_feat, Y_train,
+        X_val_feat, Y_val,
+        parameters, hidden_activations,
+        lr=0.01, batch_size=32, epochs=10, optimizer="SGD"
     )
 
-    prediction = predict(X_test_feat, trained_parameters, hidden_activations)[0]
-    print("Prediction:", prediction)
-    print("True labels:", y_test)
+    print("Validation Accuracy:", val_accuracy)
 
-    test_predictions = predict(X_test_feat, trained_parameters, hidden_activations)
-    test_accuracy = np.mean(test_predictions == y_test) * 100
-    print(f"Test Set Accuracy: {test_accuracy:.2f}%")
+    test_predictions = predict(X_test_feat, parameters, hidden_activations)
+
+    print("Test Accuracy:",
+          np.mean(test_predictions == y_test) * 100)
+    print("---------------------------------------------------------------------------")
+
+    print("Classification Report:")
+    print(classification_report(y_test, test_predictions))
+    print("---------------------------------------------------------------------------")
+
+    #Confusion Matrix:
+    confusion = confusion_matrix(y_test, test_predictions)
+
+    plt.figure(figsize=(7, 7))
+    plt.imshow(confusion, cmap="Blues")
+    plt.colorbar(fraction=0.046, pad=0.04)
+
+    plt.title("Confusion Matrix", fontsize=14)
+    plt.xlabel("Predicted Label", fontsize=12)
+    plt.ylabel("True Label", fontsize=12)
+
+    plt.xticks(np.arange(10))
+    plt.yticks(np.arange(10))
+
+    # Add grid
+    plt.grid(False)
+
+    # Write numbers inside cells
+    thresh = confusion.max() / 2
+    for i in range(confusion.shape[0]):
+        for j in range(confusion.shape[1]):
+            plt.text(
+                j, i, confusion[i, j],
+                ha="center", va="center",
+                color="white" if confusion[i, j] > thresh else "black",
+                fontsize=10
+            )
+
+    plt.tight_layout()
+    plt.savefig("confusion_matrix.png", dpi=300)
+    plt.show()
 
 
 if __name__ == "__main__":
     # gs_acc, gs_cfg = grid_search()
-    rs_acc, rs_cfg = random_search()
+    # rs_acc, rs_cfg = random_search()
 
-    # print("Best Grid Search:", gs_acc, gs_cfg)
-    print("Best Random Search:", rs_acc, rs_cfg)
+    # # print("Best Grid Search:", gs_acc, gs_cfg)
+    # print("Best Random Search:", rs_acc, rs_cfg)
 
     
     # For now, commenting it out after random search to avoid interactive input.
   
-    # main()
+    main()
