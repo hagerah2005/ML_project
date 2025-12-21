@@ -13,6 +13,7 @@ from torch.utils.data import DataLoader, TensorDataset
 import torchvision.models as models
 import torchvision.transforms as transforms
 import numpy as np
+from sklearn.metrics import confusion_matrix, classification_report
 
 resnet18 = models.resnet18(pretrained=True)
 resnet18.eval()
@@ -111,7 +112,57 @@ with torch.no_grad():
 accuracy = correct / total * 100
 print(f"Test Accuracy: {accuracy:.2f}%")
 
+# Collect all predictions and true labels
+y_true = []
+y_pred = []
+
+with torch.no_grad():
+    for X_batch, y_batch in test_loader:
+        outputs = model(X_batch)
+        preds = torch.argmax(outputs, dim=1)
+
+        y_true.extend(y_batch.cpu().numpy())
+        y_pred.extend(preds.cpu().numpy())
+print("----------------------------------------------------------------------------------")
+
+# Classification Report
+cr = classification_report(y_true, y_pred)
+print("Classification Report:")
+print(cr)
+print("----------------------------------------------------------------------------------")
+
+# Confusion Matrix
+confusion = confusion_matrix(y_true, y_pred)
+# print("Confusion Matrix:")
+# print(cm)
 
 
 
+# Confusion Matrix visualization
 
+plt.figure(figsize=(7, 7))
+plt.imshow(confusion, cmap="Blues")
+plt.colorbar(fraction=0.046, pad=0.04)
+
+plt.title("Confusion Matrix", fontsize=14)
+plt.xlabel("Predicted Label", fontsize=12)
+plt.ylabel("True Label", fontsize=12)
+
+plt.xticks(np.arange(10))
+plt.yticks(np.arange(10))
+# Add grid
+plt.grid(False)
+
+# Write numbers inside cells
+thresh = confusion.max() / 2
+for i in range(confusion.shape[0]):
+        for j in range(confusion.shape[1]):
+            plt.text(
+                j, i, confusion[i, j],
+                ha="center", va="center",
+                color="white" if confusion[i, j] > thresh else "black",
+                fontsize=10
+            )
+plt.tight_layout()
+plt.savefig("confusion_matrix.png", dpi=300)
+plt.show()
