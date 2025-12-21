@@ -169,17 +169,19 @@ def update_parameters(gradients, parameters, learning_rate):
         parameters["b" + str(l)] -= learning_rate * gradients["db" + str(l)]
     return parameters
 
-# Training function
 def train_neurals(x_train, y_train, x_val, y_val, parameters, hidden_activations):
-    num_epochs = 100 
+    num_epochs = 100
     learning_rate = 0.001
     batch_size = 64
 
     train_losses = []
     val_losses = []
+    train_accuracies = []
+    val_accuracies = []
 
     for epoch in range(num_epochs):
         num_batches = x_train.shape[0] // batch_size
+        epoch_loss = 0
 
         for batch in range(num_batches):
             start = batch * batch_size
@@ -189,25 +191,71 @@ def train_neurals(x_train, y_train, x_val, y_val, parameters, hidden_activations
             Y_batch = y_train[start:end]
 
             pred_output, caches = forward_propagation(X_batch, parameters, hidden_activations)
-            pred_loss = compute_loss(Y_batch, pred_output)
+            batch_loss = compute_loss(Y_batch, pred_output)
+            epoch_loss += batch_loss
 
             gradients = backPropagation(pred_output, caches, Y_batch, hidden_activations)
             parameters = update_parameters(gradients, parameters, learning_rate)
 
-            train_losses.append(pred_loss)
+        # Average training loss for epoch
+        train_losses.append(epoch_loss / num_batches)
 
+        # Validation loss
         val_pred_output, _ = forward_propagation(x_val, parameters, hidden_activations)
         val_loss = compute_loss(y_val, val_pred_output)
         val_losses.append(val_loss)
 
-        print(f"Epoch {epoch+1}/{num_epochs}, Train Loss: {pred_loss:.4f}, Val Loss: {val_loss:.4f}")
+        # Training accuracy (once per epoch)
+        train_preds = predict(x_train, parameters, hidden_activations)
+        train_acc = np.mean(train_preds == np.argmax(y_train, axis=1))
+        train_accuracies.append(train_acc)
 
-    return parameters, train_losses, val_losses
+        # Validation accuracy (once per epoch)
+        val_preds = predict(x_val, parameters, hidden_activations)
+        val_acc = np.mean(val_preds == np.argmax(y_val, axis=1))
+        val_accuracies.append(val_acc)
+
+        print(
+            f"Epoch {epoch+1}/{num_epochs} | "
+            f"Train Loss: {train_losses[-1]:.4f} | "
+            f"Val Loss: {val_loss:.4f} | "
+            f"Train Acc: {train_acc:.4f} | "
+            f"Val Acc: {val_acc:.4f}"
+        )
+
+    return parameters, train_losses, val_losses, train_accuracies, val_accuracies
 
 # Predict function
 def predict(X, parameters, hidden_activations):
     pred_output, _ = forward_propagation(X, parameters, hidden_activations)
     return np.argmax(pred_output, axis=1)
+
+
+def plot_results(train_losses, val_losses, train_accuracies, val_accuracies):
+    epochs = range(1, len(val_losses) + 1)
+
+    # Loss plot
+    plt.figure()
+    plt.plot(epochs, train_losses[:len(epochs)], label="Training Loss")
+    plt.plot(epochs, val_losses, label="Validation Loss")
+    plt.xlabel("Epoch")
+    plt.ylabel("Loss")
+    plt.title("Training vs Validation Loss")
+    plt.legend()
+    plt.grid()
+    plt.show()
+
+    # Accuracy plot
+    plt.figure()
+    plt.plot(epochs, train_accuracies, label="Training Accuracy")
+    plt.plot(epochs, val_accuracies, label="Validation Accuracy")
+    plt.xlabel("Epoch")
+    plt.ylabel("Accuracy")
+    plt.title("Training vs Validation Accuracy")
+    plt.legend()
+    plt.grid()
+    plt.show()
+
 
 # Main function
 def main():
@@ -226,10 +274,11 @@ def main():
     layer_sizes = [784] + hidden_layer_sizes + [10]
     parameters = initialize_parameters(layer_sizes)
 
-    trained_parameters, train_losses, val_losses = train_neurals(
+    trained_parameters, train_losses, val_losses, train_accs, val_accs = train_neurals(
         X_train, Y_train, X_val, Y_val, parameters, hidden_activations
     )
-    
+
+    plot_results(train_losses, val_losses, train_accs, val_accs)
 
     # choose random test image
     test_index = np.random.randint(0, X_test.shape[0])
