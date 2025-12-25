@@ -474,7 +474,7 @@ X_test_feat = extract_features(x_test)
 #     print(confusion_matrix(y_test,prediction))
 
 # Plotting function
-def plot_results_builtin(train_losses, val_losses, train_accuracies, val_accuracies):
+def plot_results(train_losses, val_losses, train_accuracies, val_accuracies):
     epochs_range = range(1, len(train_losses) + 1)
 
     # Create a single figure with 2 subplots
@@ -529,7 +529,8 @@ def main():
         parameters, hidden_activations,
         lr=0.01, batch_size=32, epochs=10, optimizer="SGD"
     )
-
+    
+    val_accuracy = val_accuracies[-1]
     plot_results(train_losses, val_losses, train_accuracies, val_accuracies)
 
 
