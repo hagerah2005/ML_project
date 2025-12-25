@@ -289,6 +289,64 @@ def train_neurals(x_train, y_train, x_val, y_val, parameters, hidden_activations
     val_accuracy = np.mean(val_predictions == np.argmax(y_val, axis=1))
     return val_accuracy # Return accuracy for grid/random search
 
+
+def train_neurals(x_train, y_train, x_val, y_val,
+                  parameters, hidden_activations,
+                  lr, batch_size, epochs, optimizer):
+
+    train_losses = []
+    val_losses = []
+    train_accuracies = []
+    val_accuracies = []
+
+    state = init_optimizer_state(parameters, optimizer)
+
+    for epoch in range(epochs):
+        epoch_losses = []
+
+        num_batches = x_train.shape[0] // batch_size
+
+        for batch in range(num_batches):
+            start = batch * batch_size
+            end = start + batch_size
+
+            X_batch = x_train[start:end]
+            Y_batch = y_train[start:end]
+
+            pred_output, caches = forward_propagation(X_batch, parameters, hidden_activations)
+            loss = compute_loss(Y_batch, pred_output)
+
+            gradients = backPropagation(pred_output, caches, Y_batch, hidden_activations)
+            parameters = update_parameters(gradients, parameters, lr, optimizer, state)
+
+            epoch_losses.append(loss)
+
+        train_losses.append(np.mean(epoch_losses))
+        # Accuracy
+        train_pred = predict(x_train, parameters, hidden_activations)
+        val_pred   = predict(x_val, parameters, hidden_activations)
+
+        train_acc = np.mean(train_pred == np.argmax(y_train, axis=1))
+        val_acc   = np.mean(val_pred == np.argmax(y_val, axis=1))
+
+        train_accuracies.append(train_acc)
+        val_accuracies.append(val_acc)
+
+        # validation loss
+        val_output, _ = forward_propagation(x_val, parameters, hidden_activations)
+        val_loss = compute_loss(y_val, val_output)
+        val_losses.append(val_loss)
+
+        print(
+            f"Epoch [{epoch+1}/{epochs}] | "
+            f"Train Loss: {train_losses[-1]:.4f} | "
+            f"Val Loss: {val_loss:.4f} | "
+            f"Train Acc: {train_acc:.4f} | "
+            f"Val Acc: {val_acc:.4f}"
+        )
+
+    return parameters, train_losses, val_losses, train_accuracies, val_accuracies
+
 # Predict function
 def predict(X, parameters, hidden_activations):
   pred_output, _ = forward_propagation(X, parameters, hidden_activations)
@@ -414,6 +472,39 @@ X_test_feat = extract_features(x_test)
 #     print(classification_report(y_test,prediction))
 #     print("Confusion Matrix:")
 #     print(confusion_matrix(y_test,prediction))
+
+# Plotting function
+def plot_results_builtin(train_losses, val_losses, train_accuracies, val_accuracies):
+    epochs_range = range(1, len(train_losses) + 1)
+
+    # Create a single figure with 2 subplots
+    fig, axes = plt.subplots(1, 2, figsize=(14, 5))  # 1 row, 2 columns
+
+    # --- Loss plot ---
+    axes[0].plot(epochs_range, train_losses, label="Training Loss")
+    axes[0].plot(epochs_range, val_losses, label="Validation Loss")
+    axes[0].set_xlabel("Epoch")
+    axes[0].set_ylabel("Loss")
+    axes[0].set_title("Training vs Validation Loss")
+    axes[0].legend()
+    axes[0].grid(True)
+
+    # --- Accuracy plot ---
+    axes[1].plot(epochs_range, train_accuracies, label="Training Accuracy")
+    axes[1].plot(epochs_range, val_accuracies, label="Validation Accuracy")
+    axes[1].set_xlabel("Epoch")
+    axes[1].set_ylabel("Accuracy")
+    axes[1].set_title("Training vs Validation Accuracy")
+    axes[1].legend()
+    axes[1].grid(True)
+
+    plt.tight_layout()
+    plt.savefig("results_PrebuiltNN.png")  # Save figure before showing
+    plt.show()
+
+
+
+
 def main():
     num_hidden_layers = int(input("Enter number of hidden layers: "))
 
@@ -432,12 +523,15 @@ def main():
     layer_sizes = [X_train_feat.shape[1]] + hidden_layer_sizes + [10]
     parameters = initialize_parameters(layer_sizes)
 
-    val_accuracy = train_neurals(
+    parameters, train_losses, val_losses, train_accuracies, val_accuracies = train_neurals(
         X_train_feat, Y_train,
         X_val_feat, Y_val,
         parameters, hidden_activations,
         lr=0.01, batch_size=32, epochs=10, optimizer="SGD"
     )
+
+    plot_results(train_losses, val_losses, train_accuracies, val_accuracies)
+
 
     print("Validation Accuracy:", val_accuracy)
 
@@ -490,8 +584,7 @@ if __name__ == "__main__":
 
     # # print("Best Grid Search:", gs_acc, gs_cfg)
     # print("Best Random Search:", rs_acc, rs_cfg)
-
-    
+  
     # For now, commenting it out after random search to avoid interactive input.
   
     main()

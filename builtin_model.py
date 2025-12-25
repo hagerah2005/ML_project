@@ -1,3 +1,4 @@
+
 # ===============================
 # Built-in Neural Network Model
 # ===============================
@@ -54,7 +55,7 @@ def extract_features(X):
 # -------------------------------
 # Load MNIST Dataset
 # -------------------------------
-data = np.load("mnist.npz")
+data = np.load("/kaggle/input/mnistdata/mnist.npz")
 
 x_train = data["x_train"][:10000]
 y_train = data["y_train"][:10000]
@@ -98,7 +99,7 @@ optimizer = torch.optim.Adam(model.parameters(), lr=0.001)
 # -------------------------------
 # Training Loop
 # -------------------------------
-epochs = 20
+epochs = 25
 
 train_losses = []
 val_losses = []
@@ -163,33 +164,36 @@ for epoch in range(epochs):
         f"Val Acc: {val_acc:.4f}"
     )
 
-# -------------------------------
-# Plot Results (REQUIRED)
-# -------------------------------
+
+# Plotting Results
 def plot_results_builtin(train_losses, val_losses, train_accuracies, val_accuracies):
     epochs_range = range(1, len(train_losses) + 1)
 
-    # Loss plot
-    plt.figure()
-    plt.plot(epochs_range, train_losses, label="Training Loss")
-    plt.plot(epochs_range, val_losses, label="Validation Loss")
-    plt.xlabel("Epoch")
-    plt.ylabel("Loss")
-    plt.title("Built-in Model: Training vs Validation Loss")
-    plt.legend()
-    plt.grid()
+    # Create a single figure with 2 subplots
+    fig, axes = plt.subplots(1, 2, figsize=(14, 5))  # 1 row, 2 columns
+
+    # --- Loss plot ---
+    axes[0].plot(epochs_range, train_losses, label="Training Loss")
+    axes[0].plot(epochs_range, val_losses, label="Validation Loss")
+    axes[0].set_xlabel("Epoch")
+    axes[0].set_ylabel("Loss")
+    axes[0].set_title("Training vs Validation Loss")
+    axes[0].legend()
+    axes[0].grid(True)
+
+    # --- Accuracy plot ---
+    axes[1].plot(epochs_range, train_accuracies, label="Training Accuracy")
+    axes[1].plot(epochs_range, val_accuracies, label="Validation Accuracy")
+    axes[1].set_xlabel("Epoch")
+    axes[1].set_ylabel("Accuracy")
+    axes[1].set_title("Training vs Validation Accuracy")
+    axes[1].legend()
+    axes[1].grid(True)
+
+    plt.tight_layout()
+    plt.savefig("results_PrebuiltNN_5Itr.png")  # Save figure before showing
     plt.show()
 
-    # Accuracy plot
-    plt.figure()
-    plt.plot(epochs_range, train_accuracies, label="Training Accuracy")
-    plt.plot(epochs_range, val_accuracies, label="Validation Accuracy")
-    plt.xlabel("Epoch")
-    plt.ylabel("Accuracy")
-    plt.title("Built-in Model: Training vs Validation Accuracy")
-    plt.legend()
-    plt.grid()
-    plt.show()
 
 plot_results_builtin(train_losses, val_losses, train_accuracies, val_accuracies)
 
