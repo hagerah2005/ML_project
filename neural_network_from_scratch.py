@@ -499,7 +499,7 @@ def plot_results(train_losses, val_losses, train_accuracies, val_accuracies):
     axes[1].grid(True)
 
     plt.tight_layout()
-    plt.savefig("results_PrebuiltNN.png")  # Save figure before showing
+    plt.savefig("results_ScratchNN.png")  # Save figure before showing
     plt.show()
 
 
